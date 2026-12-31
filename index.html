@@ -48,11 +48,19 @@ th{white-space:normal;overflow-wrap:anywhere;font-size:13px;vertical-align:botto
 .rd{width:36px;color:var(--mut)}
 tfoot td{font-weight:700;font-size:17px;border-top:2px solid var(--fg)}
 .lead{color:var(--acc)}
+.rule{display:flex;justify-content:space-between;align-items:center;gap:10px;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:10px 12px;margin-bottom:12px;font-weight:600}
+#rule{appearance:none;-webkit-appearance:none;width:52px;height:30px;flex:none;padding:0;border:0;border-radius:15px;background:var(--line);position:relative;cursor:pointer}
+#rule::after{content:"";position:absolute;top:3px;left:3px;width:24px;height:24px;border-radius:50%;background:#fff;box-shadow:0 1px 3px #0006;transition:left .15s}
+#rule:checked{background:var(--acc)}
+#rule:checked::after{left:25px}
+.ban{display:inline-block;margin-left:8px;padding:1px 8px;border-radius:8px;border:1px solid var(--bad);color:var(--bad);font-size:14px}
+.ban.hit{background:var(--bad);color:var(--card)}
 </style>
 </head>
 <body>
 <main>
 <h1>🧙 Wizard Block</h1>
+<label class="rule"><span>Stiche dürfen nicht aufgehen</span><input type="checkbox" role="switch" id="rule"></label>
 <div id="app"></div>
 </main>
 <script>
@@ -81,16 +89,18 @@ function render(){
   const n=s.names.length, r=s.rounds.length+1, done=s.rounds.length>=s.max;
   const tot=s.names.map((_,i)=>total(i));
   let h='';
+  document.getElementById('rule').checked=!!s.rule;
   if(!done){
     const sumT=s.tips.reduce((a,b)=>a+b,0), sumG=s.got.reduce((a,b)=>a+b,0), dealer=(r-1)%n;
     const step=(i,f,c,label)=>`<div class="step ${sel===c?'sel':''}"><button data-a="minus" data-f="${f}" data-i="${i}" aria-label="${label} weniger">▼</button><b>${s[f][i]}</b><button data-a="plus" data-f="${f}" data-i="${i}" aria-label="${label} mehr">▲</button></div>`;
+    const ban=s.rule?r-(sumT-s.tips[dealer]):-1, hit=ban===s.tips[dealer];
     h+=`<div class="card"><h2>Runde ${r} von ${s.max}</h2><p class="mut">Geber: ${esc(s.names[dealer])}</p>
     <div class="grid head"><span>Tipp (${sumT})</span><span>Gemacht (${sumG}/${r})</span></div>`;
     for(let k=1;k<=n;k++){
       const i=(dealer+k)%n, c=(k-1)*2;
-      h+=`<div class="player"><div class="name">${esc(s.names[i])}</div><div class="grid">${step(i,'tips',c,'Tipp')}${step(i,'got',c+1,'Gemacht')}</div></div>`;
+      h+=`<div class="player"><div class="name">${esc(s.names[i])}${i===dealer&&ban>=0?`<span class="ban ${hit?'hit':''}">darf nicht ${ban} sagen</span>`:''}</div><div class="grid">${step(i,'tips',c,'Tipp')}${step(i,'got',c+1,'Gemacht')}</div></div>`;
     }
-    h+=`<button class="main" data-a="next" ${sumG!==r?'disabled':''}>Runde eintragen</button></div>`;
+    h+=`<button class="main" data-a="next" ${sumG!==r||hit?'disabled':''}>Runde eintragen</button></div>`;
   }
   const best=Math.max(...tot);
   h+=`<div class="card"><h2>${done?'🏆 Endstand':'Tabelle'}</h2><table><thead><tr><th class="rd">Rd</th>${s.names.map(x=>`<th>${esc(x)}</th>`).join('')}</tr></thead>
@@ -102,6 +112,7 @@ function render(){
 }
 const zero=()=>s.names.map(()=>0);
 let armed=false,sel=0;
+document.getElementById('rule').addEventListener('change',e=>{s.rule=e.target.checked;render()});
 app.addEventListener('input',e=>{if(e.target.dataset.n!==undefined){s.names[e.target.dataset.n]=e.target.value;save()}});
 app.addEventListener('click',e=>{
   const b=e.target.closest('button'); if(!b)return;
@@ -120,7 +131,7 @@ app.addEventListener('click',e=>{
   if(a==='undo'){const l=s.rounds.pop();Object.assign(s,{tips:l.tips,got:l.got})}
   if(a==='reset'){
     if(!armed){armed=true;b.textContent='Wirklich? Nochmal tippen';return}
-    armed=false;const names=s.names;s=fresh();s.names=names;
+    armed=false;const names=s.names,rule=s.rule;s=fresh();s.names=names;s.rule=rule;
   }
   render();
 });
